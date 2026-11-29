@@ -35,6 +35,12 @@ To try it on your phone, connect it to the same Wi-Fi and open `http://<your-PC-
 
 To start with real data, delete the `data` folder and run `npm start`. An `admin` account is created with password `admin123` (or `ADMIN_PASSWORD` from `.env`), and you'll be asked to change it on first login.
 
+### Run the automated tests
+
+From the project directory, run `npm test`. The scenario suite uses an isolated temporary database and covers login, permissions, students, attendance, fees, tests and marks, reports, class settings, user management, and the student portal.
+
+See [TEST-REPORT.md](./TEST-REPORT.md) for the test data, positive and negative scenarios, and latest results.
+
 ---
 
 ## 2. Deploy on the Ubuntu VPS

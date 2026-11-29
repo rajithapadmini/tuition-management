@@ -54,6 +54,27 @@ async function login(username, password) {
   return { response, cookie: cookies(response) || page.cookie };
 }
 
+async function pageToken(url, cookie) {
+  const response = await fetch(`${baseUrl}${url}`, { headers: { cookie } });
+  const html = await response.text();
+  assert.equal(response.status, 200, `expected ${url} to load before posting`);
+  const csrf = html.match(/name="_csrf" value="([^"]+)"/)?.[1];
+  assert.ok(csrf, `${url} should include a CSRF token`);
+  return csrf;
+}
+
+async function postForm(url, cookie, csrf, values) {
+  return fetch(`${baseUrl}${url}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/x-www-form-urlencoded',
+      cookie,
+    },
+    body: new URLSearchParams({ _csrf: csrf, ...values }),
+    redirect: 'manual',
+  });
+}
+
 before(async () => {
   const seed = spawnSync(process.execPath, ['scripts/seed.js'], {
     cwd: root,
@@ -146,6 +167,16 @@ test('monthly dues, partial payments, advance, and void work', () => {
   db.prepare('UPDATE payments SET voided = 1, void_reason = ? WHERE id = ?').run('test void', paid);
   const voided = fees.totals(student.id);
   assert.equal(voided.pending, voided.due);
+
+  fees.recordPayment({
+    studentId: student.id,
+    amount: voided.due + student.monthly_fee,
+    mode: 'UPI',
+    paidOn: new Date().toISOString().slice(0, 10),
+    note: 'test advance',
+    userId: db.prepare("SELECT id FROM users WHERE role = 'admin'").get().id,
+  });
+  assert.equal(fees.ledger(student.id).advance, student.monthly_fee);
 });
 
 test('password validation rejects weak and mismatched passwords', async () => {
@@ -173,4 +204,193 @@ test('password validation rejects weak and mismatched passwords', async () => {
     }),
   });
   assert.equal(weak.status, 400);
+});
+
+test('student module creates valid records and rejects duplicate roll numbers', async () => {
+  const admin = await login('admin', 'admin123');
+  const batch = db.prepare("SELECT id FROM batches WHERE class = 8 AND division = 'A'").get();
+  const csrf = await pageToken('/students/new', admin.cookie);
+  const student = {
+    roll_no: 'QA-POS-001',
+    name: 'Scenario Student',
+    batch_id: String(batch.id),
+    joined_on: new Date().toISOString().slice(0, 10),
+    phone: '9876543210',
+    fee_override: '',
+    create_login: 'on',
+  };
+  const created = await postForm('/students/new', admin.cookie, csrf, student);
+  assert.equal(created.status, 302);
+  const record = db.prepare('SELECT id FROM students WHERE roll_no = ?').get(student.roll_no);
+  assert.ok(record);
+  assert.ok(db.prepare('SELECT 1 FROM users WHERE username = ? AND student_id = ?').get(student.roll_no, record.id));
+
+  const duplicate = await postForm('/students/new', admin.cookie, csrf, student);
+  assert.equal(duplicate.status, 400);
+});
+
+test('attendance saves present/absent marks and rejects an unassigned batch', async () => {
+  const teacher = await login('teacher1', 'teacher123');
+  const assigned = db.prepare("SELECT id FROM batches WHERE class = 9 AND division = 'A'").get();
+  const unassigned = db.prepare("SELECT id FROM batches WHERE class = 8 AND division = 'A'").get();
+  const student = db.prepare('SELECT id FROM students WHERE batch_id = ? AND active = 1 ORDER BY id LIMIT 1').get(assigned.id);
+  const today = new Date().toISOString().slice(0, 10);
+  const csrf = await pageToken(`/attendance?batch=${assigned.id}&date=${today}`, teacher.cookie);
+
+  const saved = await postForm('/attendance', teacher.cookie, csrf, {
+    batch_id: String(assigned.id),
+    date: today,
+    absent: String(student.id),
+  });
+  assert.equal(saved.status, 302);
+  assert.equal(db.prepare('SELECT status FROM attendance WHERE student_id = ? AND date = ?').get(student.id, today).status, 'A');
+
+  const denied = await postForm('/attendance', teacher.cookie, csrf, {
+    batch_id: String(unassigned.id),
+    date: today,
+  });
+  assert.equal(denied.status, 403);
+});
+
+test('tests and marks accept valid scores and skip out-of-range marks', async () => {
+  const teacher = await login('teacher1', 'teacher123');
+  const batch = db.prepare("SELECT id FROM batches WHERE class = 9 AND division = 'A'").get();
+  const student = db.prepare('SELECT id FROM students WHERE batch_id = ? AND active = 1 ORDER BY id LIMIT 1').get(batch.id);
+  const today = new Date().toISOString().slice(0, 10);
+  const createCsrf = await pageToken(`/tests/new?batch=${batch.id}`, teacher.cookie);
+  const created = await postForm('/tests/new', teacher.cookie, createCsrf, {
+    batch_id: String(batch.id),
+    name: 'Scenario test',
+    subject: 'Mathematics',
+    test_date: today,
+    max_marks: '100',
+  });
+  assert.equal(created.status, 302);
+  const testId = Number(created.headers.get('location').split('/').pop());
+  assert.ok(db.prepare('SELECT 1 FROM tests WHERE id = ?').get(testId));
+
+  const marksCsrf = await pageToken(`/tests/${testId}`, teacher.cookie);
+  const marked = await postForm(`/tests/${testId}/marks`, teacher.cookie, marksCsrf, {
+    [`score_${student.id}`]: '85',
+  });
+  assert.equal(marked.status, 302);
+  assert.equal(db.prepare('SELECT score FROM marks WHERE test_id = ? AND student_id = ?').get(testId, student.id).score, 85);
+
+  await postForm(`/tests/${testId}/marks`, teacher.cookie, marksCsrf, {
+    [`score_${student.id}`]: '101',
+  });
+  assert.equal(db.prepare('SELECT score FROM marks WHERE test_id = ? AND student_id = ?').get(testId, student.id).score, 85);
+
+  const unassignedCsrf = await pageToken(`/tests/new?batch=1`, teacher.cookie);
+  const denied = await postForm('/tests/new', teacher.cookie, unassignedCsrf, {
+    batch_id: '1',
+    name: 'Unauthorized test',
+    subject: 'Mathematics',
+    test_date: today,
+    max_marks: '100',
+  });
+  assert.equal(denied.status, 400);
+});
+
+test('fee collection validates input and generates a receipt', async () => {
+  const admin = await login('admin', 'admin123');
+  const student = db.prepare("SELECT s.id FROM students s WHERE s.active = 1 ORDER BY s.id LIMIT 1").get();
+  const csrf = await pageToken(`/collect?student=${student.id}`, admin.cookie);
+  const today = new Date().toISOString().slice(0, 10);
+  const saved = await postForm('/collect', admin.cookie, csrf, {
+    student_id: String(student.id),
+    amount: '500',
+    mode: 'UPI',
+    paid_on: today,
+    note: 'scenario payment',
+  });
+  assert.equal(saved.status, 302);
+  assert.match(saved.headers.get('location'), /^\/receipts\/\d+\?new=1$/);
+
+  const invalid = await postForm('/collect', admin.cookie, csrf, {
+    student_id: String(student.id),
+    amount: '0',
+    mode: 'UPI',
+    paid_on: today,
+  });
+  assert.equal(invalid.status, 400);
+});
+
+test('reports render and export CSV, XLSX, and PDF; unknown formats are rejected', async () => {
+  const admin = await login('admin', 'admin123');
+  const page = await fetch(`${baseUrl}/reports`, { headers: { cookie: admin.cookie } });
+  assert.equal(page.status, 200);
+
+  for (const [format, contentType] of [
+    ['csv', 'text/csv'],
+    ['xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    ['pdf', 'application/pdf'],
+  ]) {
+    const response = await fetch(`${baseUrl}/reports/export?type=collections&preset=this-month&format=${format}`, {
+      headers: { cookie: admin.cookie },
+    });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), new RegExp(contentType.replace(/[.+]/g, '\\$&')));
+    assert.ok((await response.arrayBuffer()).byteLength > 0);
+  }
+
+  const invalid = await fetch(`${baseUrl}/reports/export?format=unknown`, { headers: { cookie: admin.cookie } });
+  assert.equal(invalid.status, 400);
+});
+
+test('admin can manage settings and batch fees; invalid fee values are ignored', async () => {
+  const admin = await login('admin', 'admin123');
+  const settingsCsrf = await pageToken('/settings', admin.cookie);
+  const settings = await postForm('/settings', admin.cookie, settingsCsrf, {
+    center_name: 'Scenario Tuition Center',
+    center_address: 'Test address',
+    center_phone: '9876543210',
+    receipt_prefix: 'QA-!',
+  });
+  assert.equal(settings.status, 302);
+  assert.equal(db.prepare("SELECT value FROM settings WHERE key = 'center_name'").get().value, 'Scenario Tuition Center');
+  assert.equal(db.prepare("SELECT value FROM settings WHERE key = 'receipt_prefix'").get().value, 'QA');
+
+  const batchesCsrf = await pageToken('/batches', admin.cookie);
+  const batch = db.prepare("SELECT id, monthly_fee FROM batches WHERE class = 8 AND division = 'A'").get();
+  const fees = Object.fromEntries(db.prepare('SELECT id FROM batches').all().map(row => [`fee_${row.id}`, String(row.id === batch.id ? 'not-a-number' : 2500)]));
+  const update = await postForm('/batches', admin.cookie, batchesCsrf, fees);
+  assert.equal(update.status, 302);
+  assert.equal(db.prepare('SELECT monthly_fee FROM batches WHERE id = ?').get(batch.id).monthly_fee, batch.monthly_fee);
+});
+
+test('admin can create teachers and duplicate usernames are rejected', async () => {
+  const admin = await login('admin', 'admin123');
+  const batch = db.prepare("SELECT id FROM batches WHERE class = 9 AND division = 'A'").get();
+  const csrf = await pageToken('/users/new', admin.cookie);
+  const teacher = {
+    name: 'Scenario Teacher',
+    username: 'qa.teacher',
+    role: 'teacher',
+    batches: String(batch.id),
+  };
+  const created = await postForm('/users/new', admin.cookie, csrf, teacher);
+  assert.equal(created.status, 302);
+  const record = db.prepare('SELECT id FROM users WHERE username = ?').get(teacher.username);
+  assert.ok(record);
+  assert.ok(db.prepare('SELECT 1 FROM teacher_batches WHERE user_id = ? AND batch_id = ?').get(record.id, batch.id));
+
+  const duplicate = await postForm('/users/new', admin.cookie, csrf, teacher);
+  assert.equal(duplicate.status, 400);
+});
+
+test('student can view own progress and cannot view another student receipt', async () => {
+  const student = db.prepare("SELECT id, username, student_id FROM users WHERE role = 'student' ORDER BY id LIMIT 1").get();
+  const studentLogin = await login(student.username, 'student123');
+  const progress = await fetch(`${baseUrl}/me`, { headers: { cookie: studentLogin.cookie } });
+  assert.equal(progress.status, 200);
+
+  const otherPayment = db.prepare('SELECT id FROM payments WHERE student_id != ? AND voided = 0 LIMIT 1').get(student.student_id);
+  if (otherPayment) {
+    const receipt = await fetch(`${baseUrl}/receipts/${otherPayment.id}`, {
+      headers: { cookie: studentLogin.cookie },
+      redirect: 'manual',
+    });
+    assert.equal(receipt.status, 404);
+  }
 });
