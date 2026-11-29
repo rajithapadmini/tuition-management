@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "test": "powershell -NoProfile -ExecutionPolicy Bypass -File test/run.ps1",
     "seed": "node scripts/seed.js",
     "create-admin": "node scripts/create-admin.js",
     "reset-password": "node scripts/reset-password.js"

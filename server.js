@@ -93,6 +93,10 @@ if (!db.prepare("SELECT 1 FROM users WHERE role = 'admin'").get()) {
 fees.ensureDues();
 setInterval(() => fees.ensureDues(), 3600e3).unref();
 
-app.listen(PORT, process.env.HOST || '0.0.0.0', () => {
-  console.log(`Tuition app running on http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, process.env.HOST || '0.0.0.0', () => {
+    console.log(`Tuition app running on http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
