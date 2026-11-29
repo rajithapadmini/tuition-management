@@ -7,7 +7,7 @@ const fees = require('./src/fees');
 const D = require('./src/dates');
 
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PORT) || 3600;
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -83,10 +83,11 @@ app.use((err, req, res, next) => {
 
 // First run: create an admin account if none exists.
 if (!db.prepare("SELECT 1 FROM users WHERE role = 'admin'").get()) {
-  const pw = process.env.ADMIN_PASSWORD || 'admin123';
+  const pw = process.env.ADMIN_PASSWORD || (process.env.NODE_ENV === 'production' ? null : 'admin123');
+  if (!pw) throw new Error('ADMIN_PASSWORD is required when initializing the production database.');
   db.prepare("INSERT INTO users (username, password_hash, name, role, must_change_pw) VALUES ('admin', ?, 'Administrator', 'admin', 1)")
     .run(auth.hash(pw));
-  console.log(`Created admin user "admin" with password "${pw}". You will be asked to change it on first login.`);
+  console.log('Created admin user "admin". You will be asked to change the password on first login.');
 }
 
 // Create monthly dues now and every hour (picks up the new month automatically).
@@ -94,7 +95,7 @@ fees.ensureDues();
 setInterval(() => fees.ensureDues(), 3600e3).unref();
 
 if (require.main === module) {
-  app.listen(PORT, process.env.HOST || '0.0.0.0', () => {
+  app.listen(PORT, process.env.HOST || '127.0.0.1', () => {
     console.log(`Tuition app running on http://localhost:${PORT}`);
   });
 }

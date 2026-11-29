@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tuition-app-test-'));
-const port = 33000 + Math.floor(Math.random() * 1000);
+const port = 3603 + Math.floor(Math.random() * 97);
 const baseUrl = `http://127.0.0.1:${port}`;
 
 process.env.DATA_DIR = path.join(dataDir, 'data');
@@ -393,4 +393,55 @@ test('student can view own progress and cannot view another student receipt', as
     });
     assert.equal(receipt.status, 404);
   }
+});
+
+test('DB_PATH creates its parent directory and takes precedence over DATA_DIR', () => {
+  const dbPath = path.join(dataDir, 'external', 'tuition.db');
+  const fallbackDir = path.join(dataDir, 'fallback');
+  const result = spawnSync(process.execPath, ['-e', "const { db } = require('./src/db'); db.close();"], {
+    cwd: root,
+    env: { ...process.env, DB_PATH: dbPath, DATA_DIR: fallbackDir },
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.equal(fs.existsSync(dbPath), true);
+  assert.equal(fs.existsSync(path.join(fallbackDir, 'tuition.db')), false);
+});
+
+test('production startup requires an initial admin password and never logs one', () => {
+  const dbPath = path.join(dataDir, 'production', 'tuition.db');
+  const result = spawnSync(process.execPath, ['server.js'], {
+    cwd: root,
+    env: {
+      ...process.env,
+      DB_PATH: dbPath,
+      NODE_ENV: 'production',
+      PORT: '3600',
+      HOST: '127.0.0.1',
+      SESSION_SECRET: 'test-production-session-secret',
+      ADMIN_PASSWORD: '',
+    },
+    encoding: 'utf8',
+  });
+  const output = `${result.stdout || ''}${result.stderr || ''}`;
+  assert.notEqual(result.status, 0);
+  assert.match(output, /ADMIN_PASSWORD is required/);
+  assert.doesNotMatch(output, /admin123/);
+});
+
+test('production startup requires a session secret', () => {
+  const dbPath = path.join(dataDir, 'missing-session-secret', 'tuition.db');
+  const env = {
+    ...process.env,
+    DB_PATH: dbPath,
+    NODE_ENV: 'production',
+    PORT: '3600',
+    HOST: '127.0.0.1',
+    SESSION_SECRET: '',
+    ADMIN_PASSWORD: 'test-admin-password',
+  };
+  const result = spawnSync(process.execPath, ['server.js'], { cwd: root, env, encoding: 'utf8' });
+  const output = `${result.stdout || ''}${result.stderr || ''}`;
+  assert.notEqual(result.status, 0);
+  assert.match(output, /SESSION_SECRET is required/);
 });

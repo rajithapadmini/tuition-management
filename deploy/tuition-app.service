@@ -1,20 +1,11 @@
-# /etc/systemd/system/tuition-app.service
 [Unit]
-Description=Tuition center app
-After=network.target
+Description=tuition
 
 [Service]
-Type=simple
-User=tuition
-WorkingDirectory=/opt/tuition-app
+WorkingDirectory=%h/apps/tuition
+EnvironmentFile=%h/.config/tuition.env
 ExecStart=/usr/bin/node server.js
-Restart=always
-RestartSec=3
-Environment=NODE_ENV=production
-# Hardening
-NoNewPrivileges=true
-ProtectSystem=full
-PrivateTmp=true
+Restart=on-failure
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

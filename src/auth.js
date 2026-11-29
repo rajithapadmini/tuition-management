@@ -33,6 +33,9 @@ class SqliteStore extends session.Store {
 function sessionMiddleware() {
   let secret = process.env.SESSION_SECRET;
   if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('SESSION_SECRET is required in production.');
+    }
     // Persist a generated secret so logins survive restarts.
     const row = db.prepare("SELECT value FROM settings WHERE key = 'session_secret'").get();
     secret = row ? row.value : crypto.randomBytes(32).toString('hex');

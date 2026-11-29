@@ -23,15 +23,13 @@ npm run seed      # optional: loads demo data (147 students, payments, attendanc
 npm start
 ```
 
-Open http://localhost:3000.
+Open http://127.0.0.1:3600.
 
 | Demo login | Password | Role |
 |---|---|---|
 | `admin` | `admin123` | Admin |
 | `teacher1` | `teacher123` | Teacher for 9-A, 9-B, 10-A |
 | `9A01` | `student123` | Student |
-
-To try it on your phone, connect it to the same Wi-Fi and open `http://<your-PC-IP>:3000`.
 
 To start with real data, delete the `data` folder and run `npm start`. An `admin` account is created with password `admin123` (or `ADMIN_PASSWORD` from `.env`), and you'll be asked to change it on first login.
 
@@ -43,84 +41,9 @@ See [TEST-REPORT.md](./TEST-REPORT.md) for the test data, positive and negative 
 
 ---
 
-## 2. Deploy on the Ubuntu VPS
+## 2. Deploy on the shared course server
 
-The commands below assume Ubuntu 22.04/24.04, a domain (e.g. `tuition.example.com`) pointing at the VPS, and SSH access as a sudo user.
-
-### 2.1 Install Node.js, Nginx and build tools
-
-```bash
-sudo apt update
-sudo apt install -y nginx build-essential python3 curl
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-sudo apt install -y nodejs
-node -v   # should print v22.x
-```
-
-### 2.2 Copy the app and install
-
-```bash
-sudo useradd --system --create-home --shell /usr/sbin/nologin tuition
-sudo mkdir -p /opt/tuition-app
-# Copy the project (without node_modules and data) from your PC, e.g. with scp:
-#   scp -r tuition-app/* user@your-vps:/tmp/tuition-app/
-sudo cp -r /tmp/tuition-app/. /opt/tuition-app/
-cd /opt/tuition-app
-sudo npm ci --omit=dev || sudo npm install --omit=dev
-sudo cp .env.example .env
-sudo nano .env            # set ADMIN_PASSWORD, keep HOST=127.0.0.1
-sudo chown -R tuition:tuition /opt/tuition-app
-```
-
-> Don't copy `node_modules` from Windows. `better-sqlite3` is a native module and has to be installed on the server itself.
-
-### 2.3 Run it as a service (auto-start, auto-restart)
-
-```bash
-sudo cp deploy/tuition-app.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now tuition-app
-sudo systemctl status tuition-app     # should be "active (running)"
-journalctl -u tuition-app -f          # live logs
-```
-
-### 2.4 Nginx + HTTPS
-
-```bash
-sudo cp deploy/nginx.conf /etc/nginx/sites-available/tuition-app
-sudo sed -i 's/tuition.example.com/YOUR.DOMAIN/' /etc/nginx/sites-available/tuition-app
-sudo ln -s /etc/nginx/sites-available/tuition-app /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-
-sudo apt install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d YOUR.DOMAIN
-```
-
-Once HTTPS works, set `COOKIE_SECURE=true` in `/opt/tuition-app/.env` and run `sudo systemctl restart tuition-app`.
-
-Firewall (if using ufw): `sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable`.
-
-### 2.5 Nightly backups
-
-```bash
-sudo crontab -u tuition -e
-# add this line:
-30 2 * * * /opt/tuition-app/deploy/backup.sh
-```
-
-Backups go to `/opt/tuition-app/backups` (kept for 30 days). Copy them off the server now and then. Admins can also download a backup any time from **Settings → Download backup**.
-
-To restore: stop the app, replace `data/tuition.db` with the backup (gunzip first), delete any `tuition.db-wal` / `tuition.db-shm` files, then start the app.
-
-### 2.6 Updating the app later
-
-```bash
-cd /opt/tuition-app
-# copy the new files in (keep data/ and .env)
-sudo npm install --omit=dev
-sudo chown -R tuition:tuition /opt/tuition-app
-sudo systemctl restart tuition-app
-```
+This app is deployed as `tuition` on the shared student server. Follow the project-specific, least-privilege instructions in [CLAUDE.md](./CLAUDE.md); do not use the legacy system-wide service, proxy, or sudo-based deployment steps.
 
 ---
 
