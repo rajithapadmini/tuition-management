@@ -1,0 +1,114 @@
+<%- include('../partials/head') %>
+<a class="back" href="/students?batch=<%= s.batch_id %>"><%- icon('back', 16) %> Students</a>
+<div class="page-head">
+  <div>
+    <h1><%= s.name %> <% if (!s.active) { %><span class="badge bad">Left <%= niceDate(s.left_on) %></span><% } %></h1>
+    <div class="sub">Roll no. <%= s.roll_no %> · Class <%= s.class %>-<%= s.division %> · Joined <%= niceDate(s.joined_on) %></div>
+  </div>
+  <div class="btns">
+    <a class="btn" href="/students/<%= s.id %>/edit">Edit</a>
+    <a class="btn primary" href="/collect?student=<%= s.id %>"><%- icon('rupee') %> Collect</a>
+  </div>
+</div>
+
+<div class="grid grid-2 grid-4">
+  <div class="card stat">
+    <div class="k">Pending</div>
+    <% if (ledger.pending > 0) { %><div class="v" style="color:var(--bad)"><%= inr(ledger.pending) %></div>
+    <% } else if (ledger.advance > 0) { %><div class="v" style="color:var(--ok)">₹0</div><div class="d">Advance credit <%= inr(ledger.advance) %></div>
+    <% } else { %><div class="v" style="color:var(--ok)">₹0</div><div class="d">All paid</div><% } %>
+  </div>
+  <div class="card stat"><div class="k">Monthly fee</div><div class="v"><%= inr(s.fee_override ?? s.monthly_fee) %></div>
+    <div class="d"><%= s.fee_override != null ? 'Custom fee' : 'Class fee' %></div></div>
+  <div class="card stat"><div class="k">Total paid</div><div class="v"><%= inr(ledger.paid) %></div><div class="d">of <%= inr(ledger.due) %> billed</div></div>
+  <div class="card stat"><div class="k">Attendance</div><div class="v"><%= att.pct == null ? '–' : att.pct + '%' %></div>
+    <div class="d">Last 30 days: <%= att30.pct == null ? '–' : att30.pct + '%' %></div></div>
+</div>
+
+<div class="grid-cols mt">
+  <div>
+    <div class="card">
+      <div class="card-head"><h2>Payment receipts</h2><span class="muted small"><%= payments.length %></span></div>
+      <% if (!payments.length) { %><div class="empty">No payments yet.</div><% } %>
+      <ul class="list">
+      <% payments.forEach(p => { %>
+        <li>
+          <a class="row" href="/receipts/<%= p.id %>">
+            <span class="grow"><span class="title"><%= p.receipt_no %> <% if (p.voided) { %><span class="badge bad">Cancelled</span><% } %></span>
+              <span class="meta"><%= niceDate(p.paid_on) %> · <%= p.mode %> · <%= p.months_covered %></span></span>
+            <span class="amt <%= p.voided ? 'muted' : 'ok' %>" <%- p.voided ? 'style="text-decoration:line-through"' : '' %>><%= inr(p.amount) %></span>
+          </a>
+          <a class="iconbtn" href="/receipts/<%= p.id %>/pdf" title="Download PDF" aria-label="Download PDF"><%- icon('download') %></a>
+        </li>
+      <% }) %>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Month-wise fees</h2>
+        <span class="small muted"><span class="badge ok">Paid</span> <span class="badge warn">Partial</span> <span class="badge bad">Due</span></span></div>
+      <div class="months">
+      <% ledger.months.forEach(m => { %>
+        <div class="month <%= m.status %>"><b><%= m.label %></b><%= m.status === 'Partial' ? inr(m.balance) + ' left' : m.status === 'Due' ? inr(m.amount) + ' due' : 'Paid' %></div>
+      <% }) %>
+      </div>
+      <% if (!ledger.months.length) { %><div class="empty">No fees billed yet.</div><% } %>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2 class="mb">Details</h2>
+      <dl class="kv">
+        <dt>Parent</dt><dd><%= s.parent_name || '–' %></dd>
+        <dt>Phone</dt><dd><% if (s.phone) { %><a href="tel:<%= s.phone %>"><%= s.phone %></a><% } else { %>–<% } %></dd>
+        <dt>Notes</dt><dd><%= s.notes || '–' %></dd>
+        <dt>Login</dt><dd><%= login ? login.username + (login.active ? '' : ' (disabled)') : 'No login' %></dd>
+      </dl>
+      <div class="btns mt">
+        <form method="post" action="/students/<%= s.id %>/login" data-confirm="<%= login ? 'Reset this student\'s password?' : 'Create a login for this student?' %>">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn small"><%- icon('key', 16) %> <%= login ? 'Reset password' : 'Create login' %></button>
+        </form>
+        <% if (s.phone && ledger.pending > 0) { %>
+          <a class="btn small" target="_blank" rel="noopener"
+             href="https://wa.me/<%= (s.phone.length === 10 ? '91' : '') + s.phone.replace(/\D/g, '') %>?text=<%= encodeURIComponent(`Dear Parent, the pending tuition fee for ${s.name} (Class ${s.class}-${s.division}) is ${inr(ledger.pending)}. Kindly pay at the earliest. - ${settings.center_name}`) %>">WhatsApp reminder</a>
+        <% } %>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Recent attendance</h2><span class="small muted"><%= att.present %>/<%= att.total %> classes</span></div>
+      <% if (!recentAtt.length) { %><div class="empty">No attendance marked yet.</div><% } else { %>
+        <div class="dots"><% recentAtt.slice().reverse().forEach(a => { %><span class="dot <%= a.status %>" title="<%= niceDate(a.date) %>: <%= a.status === 'P' ? 'Present' : 'Absent' %>"></span><% }) %></div>
+        <p class="small muted mt-s">Last <%= recentAtt.length %> classes, oldest first. Red = absent.</p>
+      <% } %>
+    </div>
+
+    <div class="card">
+      <h2 class="mb">Test marks</h2>
+      <% if (!marks.length) { %><div class="empty">No marks yet.</div><% } %>
+      <ul class="list">
+      <% marks.slice(0, 8).forEach(m => { %>
+        <li><span class="grow"><span class="title"><%= m.name %></span><span class="meta"><%= m.subject %> · <%= niceDate(m.test_date) %></span></span>
+          <% if (m.absent) { %><span class="badge warn">Absent</span><% } else { %><span class="amt"><%= m.score %>/<%= m.max_marks %></span> <span class="badge <%= m.pct >= 75 ? 'ok' : m.pct >= 40 ? 'warn' : 'bad' %>"><%= m.pct %>%</span><% } %></li>
+      <% }) %>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2 class="mb">Status</h2>
+      <% if (s.active) { %>
+      <form method="post" action="/students/<%= s.id %>/status" data-confirm="Mark this student as left? No new monthly fees will be added after the chosen date.">
+        <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="action" value="deactivate">
+        <div class="field"><label>Left on</label><input type="date" name="left_on" value="<%= today %>"></div>
+        <button class="btn danger small">Mark as left</button>
+      </form>
+      <% } else { %>
+      <form method="post" action="/students/<%= s.id %>/status"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="action" value="activate">
+        <button class="btn small">Re-activate student</button></form>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/foot') %>

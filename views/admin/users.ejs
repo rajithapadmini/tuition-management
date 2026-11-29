@@ -1,0 +1,23 @@
+<%- include('../partials/head') %>
+<div class="page-head">
+  <div><h1>Users</h1><div class="sub">Admins and teachers · <%= studentLogins %> student logins (managed from each student's profile)</div></div>
+  <a class="btn primary" href="/users/new"><%- icon('plus') %> Add user</a>
+</div>
+<div class="card">
+  <ul class="list">
+  <% users.forEach(u => { %>
+    <li>
+      <a class="row" href="/users/<%= u.id %>">
+        <span class="avatar"><%= u.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase() %></span>
+        <span class="grow"><span class="title"><%= u.name %> <% if (!u.active) { %><span class="badge bad">Disabled</span><% } %></span>
+          <span class="meta"><%= u.username %> · <%= u.role === 'admin' ? 'Admin' : 'Teacher' %><%= u.role === 'teacher' ? ' · ' + (u.batches.length ? u.batches.join(', ') : 'no classes assigned') : '' %></span></span>
+      </a>
+      <% if (u.id !== user.id) { %>
+      <form method="post" action="/users/<%= u.id %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="action" value="toggle">
+        <button class="btn small"><%= u.active ? 'Disable' : 'Enable' %></button></form>
+      <% } %>
+    </li>
+  <% }) %>
+  </ul>
+</div>
+<%- include('../partials/foot') %>

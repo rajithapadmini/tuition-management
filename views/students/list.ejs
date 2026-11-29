@@ -1,0 +1,37 @@
+<%- include('../partials/head') %>
+<div class="page-head">
+  <div><h1>Students</h1><div class="sub"><%= rows.length %> shown</div></div>
+  <a class="btn primary" href="/students/new<%= batchId ? '?batch=' + batchId : '' %>"><%- icon('plus') %> Add student</a>
+</div>
+
+<form class="card" method="get" id="studentFilter">
+  <div class="search"><%- icon('search') %><input type="search" name="q" value="<%= q %>" placeholder="Search name, roll no. or phone" autocomplete="off"></div>
+  <div class="filters mt-s">
+    <div class="field"><select name="batch" data-autosubmit>
+      <option value="">All classes</option>
+      <% batches.forEach(b => { %><option value="<%= b.id %>" <%= batchId === b.id ? 'selected' : '' %>>Class <%= b.label %></option><% }) %>
+    </select></div>
+    <div class="field"><select name="status" data-autosubmit>
+      <option value="active" <%= status === 'active' ? 'selected' : '' %>>Active</option>
+      <option value="due" <%= status === 'due' ? 'selected' : '' %>>With pending fees</option>
+      <option value="inactive" <%= status === 'inactive' ? 'selected' : '' %>>Left / inactive</option>
+    </select></div>
+  </div>
+</form>
+
+<div class="card">
+  <% if (!rows.length) { %><div class="empty">No students found.</div><% } %>
+  <ul class="list">
+  <% rows.forEach(s => { %>
+    <li><a class="row" href="/students/<%= s.id %>">
+      <span class="avatar"><%= s.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase() %></span>
+      <span class="grow"><span class="title"><%= s.name %></span>
+        <span class="meta"><%= s.roll_no %> · Class <%= s.batch %><%= s.phone ? ' · ' + s.phone : '' %></span></span>
+      <% if (s.pending > 0) { %><span class="amt due"><%= inr(s.pending) %></span>
+      <% } else if (s.pending < 0) { %><span class="badge acc">Advance <%= inr(-s.pending) %></span>
+      <% } else { %><span class="badge ok">Paid</span><% } %>
+    </a></li>
+  <% }) %>
+  </ul>
+</div>
+<%- include('../partials/foot') %>

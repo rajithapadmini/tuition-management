@@ -1,0 +1,19 @@
+<%- include('../partials/head') %>
+<div class="page-head">
+  <div><h1>Attendance</h1><div class="sub"><%= niceDate(date) %><%= date === today ? ' (today)' : '' %></div></div>
+  <form method="get" style="display:flex;gap:8px"><input type="date" name="date" value="<%= date %>" max="<%= today %>" data-autosubmit style="min-width:160px"></form>
+</div>
+<% if (!batches.length) { %><div class="card empty">No classes are assigned to you yet. Ask the admin to assign your classes.</div><% } %>
+<div class="grid grid-2 grid-3">
+<% batches.forEach(b => { const st = b.stats; %>
+  <a class="card" href="/attendance?batch=<%= b.id %>&date=<%= date %>" style="color:inherit;text-decoration:none">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2>Class <%= b.label %></h2>
+      <% if (st) { %><span class="badge ok">Marked</span><% } else { %><span class="badge warn">Pending</span><% } %>
+    </div>
+    <div class="small muted mt-s"><%= b.count %> students<%= st ? ` · ${st.present} present · ${st.absent} absent` : '' %></div>
+  </a>
+<% }) %>
+</div>
+<% if (!canEdit) { %><p class="small muted mt">You can view this date but not change it.</p><% } %>
+<%- include('../partials/foot') %>

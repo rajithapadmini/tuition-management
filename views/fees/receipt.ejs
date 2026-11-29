@@ -1,0 +1,54 @@
+<%- include('../partials/head') %>
+<% if (user.role === 'admin') { %><a class="back" href="/students/<%= s.id %>"><%- icon('back', 16) %> <%= s.name %></a><% } else { %><a class="back" href="/me"><%- icon('back', 16) %> My progress</a><% } %>
+<% if (isNew) { %><div class="flash ok">Payment saved. Receipt <%= p.receipt_no %> created.</div><% } %>
+
+<div class="card" style="max-width:560px">
+  <div class="card-head">
+    <div><div class="small muted">Fee receipt</div><h1><%= p.receipt_no %></h1></div>
+    <% if (p.voided) { %><span class="badge bad">Cancelled</span><% } else { %><span class="badge ok">Paid</span><% } %>
+  </div>
+  <div class="receipt-amt"><%= inr(p.amount) %></div>
+  <div class="small muted mb">Rupees <%= words %> only</div>
+  <dl class="kv">
+    <dt>Student</dt><dd><%= s.name %></dd>
+    <dt>Roll no.</dt><dd><%= s.roll_no %></dd>
+    <dt>Class</dt><dd><%= s.class %>-<%= s.division %></dd>
+    <dt>Date</dt><dd><%= niceDate(p.paid_on) %></dd>
+    <dt>Fee for</dt><dd><%= p.months_covered %></dd>
+    <dt>Mode</dt><dd><%= p.mode %></dd>
+    <% if (p.note) { %><dt>Note</dt><dd><%= p.note %></dd><% } %>
+    <% if (collectedBy && user.role === 'admin') { %><dt>Collected by</dt><dd><%= collectedBy %></dd><% } %>
+    <% if (!p.voided && p.balance_after != null) { %>
+      <dt>Balance after</dt><dd><%= p.balance_after > 0 ? inr(p.balance_after) + ' pending' : p.balance_after < 0 ? inr(-p.balance_after) + ' advance' : 'All cleared' %></dd>
+    <% } %>
+    <% if (p.voided) { %><dt>Cancelled</dt><dd><%= p.void_reason %></dd><% } %>
+  </dl>
+
+  <div class="btns mt">
+    <a class="btn primary" href="/receipts/<%= p.id %>/pdf"><%- icon('download') %> Download PDF</a>
+    <% if (!p.voided) { %>
+    <button class="btn" type="button" data-share-pdf="/receipts/<%= p.id %>/pdf" data-share-name="<%= p.receipt_no %>.pdf"
+      data-share-text="<%= `Fee receipt ${p.receipt_no}: ${inr(p.amount)} received from ${s.name} (Class ${s.class}-${s.division}) for ${p.months_covered}. - ${settings.center_name}` %>"
+      data-wa="<%= s.phone ? (s.phone.length === 10 ? '91' : '') + s.phone.replace(/\D/g, '') : '' %>">
+      <%- icon('share') %> Share</button>
+    <% } %>
+  </div>
+</div>
+
+<% if (user.role === 'admin') { %>
+<div class="btns mt">
+  <a class="btn" href="/collect"><%- icon('plus') %> Collect another</a>
+  <a class="btn" href="/collect?student=<%= s.id %>">Another payment for <%= s.name.split(' ')[0] %></a>
+</div>
+<% if (!p.voided) { %>
+<details class="card mt" style="max-width:560px">
+  <summary class="small" style="cursor:pointer;color:var(--bad);font-weight:600">Cancel this receipt (wrong entry)</summary>
+  <form method="post" action="/payments/<%= p.id %>/void" class="mt-s" data-confirm="Cancel receipt <%= p.receipt_no %>? The amount goes back to pending dues.">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field"><label>Reason</label><input type="text" name="reason" required maxlength="200" placeholder="e.g. Entered wrong amount"></div>
+    <button class="btn danger small">Cancel receipt</button>
+  </form>
+</details>
+<% } %>
+<% } %>
+<%- include('../partials/foot') %>

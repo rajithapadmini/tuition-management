@@ -1,0 +1,24 @@
+<%- include('../partials/head') %>
+<div class="page-head">
+  <div><h1>Tests & marks</h1><div class="sub"><%= tests.length %> tests</div></div>
+  <% if (batches.length) { %><a class="btn primary" href="/tests/new<%= batchId ? '?batch=' + batchId : '' %>"><%- icon('plus') %> New test</a><% } %>
+</div>
+<div class="chips mb">
+  <a class="chip <%= !batchId ? 'on' : '' %>" href="/tests">All my classes</a>
+  <% batches.forEach(b => { %><a class="chip <%= batchId === b.id ? 'on' : '' %>" href="/tests?batch=<%= b.id %>"><%= b.label %></a><% }) %>
+</div>
+<div class="card">
+  <% if (!tests.length) { %><div class="empty">No tests yet. Create one to start entering marks.</div><% } %>
+  <ul class="list">
+  <% tests.forEach(t => { %>
+    <li><a class="row" href="/tests/<%= t.id %>">
+      <span class="avatar"><%- icon('book', 18) %></span>
+      <span class="grow"><span class="title"><%= t.name %></span>
+        <span class="meta">Class <%= t.class %>-<%= t.division %> · <%= t.subject %> · <%= niceDate(t.test_date) %> · Max <%= t.max_marks %></span></span>
+      <span class="right"><% if (t.avg != null) { %><span class="amt">Avg <%= Math.round(t.avg / t.max_marks * 100) %>%</span><br><% } %>
+        <span class="small muted"><%= t.entered %> entered</span></span>
+    </a></li>
+  <% }) %>
+  </ul>
+</div>
+<%- include('../partials/foot') %>

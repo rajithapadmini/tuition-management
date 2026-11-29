@@ -1,0 +1,37 @@
+<%- include('../partials/head') %>
+<a class="back" href="/users"><%- icon('back', 16) %> Users</a>
+<div class="page-head"><h1><%= title %></h1></div>
+<form class="card" method="post" style="max-width:640px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <% if (error) { %><div class="flash err"><%= error %></div><% } %>
+  <div class="row2">
+    <div class="field"><label>Name *</label><input type="text" name="name" value="<%= u.name || '' %>" required maxlength="80"></div>
+    <div class="field"><label>Username *</label>
+      <% if (isNew) { %><input type="text" name="username" value="<%= u.username || '' %>" required maxlength="30" autocapitalize="none" pattern="[A-Za-z0-9._\-]{3,30}">
+      <% } else { %><input type="text" value="<%= u.username %>" disabled><% } %></div>
+  </div>
+  <div class="field"><label>Role</label>
+    <div class="seg" style="max-width:320px">
+      <label><input type="radio" name="role" value="teacher" <%= u.role !== 'admin' ? 'checked' : '' %>><span>Teacher</span></label>
+      <label><input type="radio" name="role" value="admin" <%= u.role === 'admin' ? 'checked' : '' %>><span>Admin</span></label>
+    </div>
+    <div class="hint">Teachers can mark attendance and enter marks only for their classes. They cannot see fees.</div>
+  </div>
+  <div class="field" data-teacher-only>
+    <label>Assigned classes</label>
+    <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
+      <% batches.forEach(b => { %>
+        <label class="check" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0">
+          <input type="checkbox" name="batches" value="<%= b.id %>" <%= (u.batchIds || []).includes(b.id) ? 'checked' : '' %>> <%= b.label %></label>
+      <% }) %>
+    </div>
+  </div>
+  <div class="btns"><button class="btn primary">Save</button></div>
+</form>
+<% if (!isNew) { %>
+<form method="post" action="/users/<%= u.id %>" class="mt" data-confirm="Create a new temporary password for <%= u.username %>?">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="action" value="reset">
+  <button class="btn small"><%- icon('key', 16) %> Reset password</button>
+</form>
+<% } %>
+<%- include('../partials/foot') %>

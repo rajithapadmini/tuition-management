@@ -1,0 +1,35 @@
+<%- include('../partials/head') %>
+<a class="back" href="/tests?batch=<%= t.batch_id %>"><%- icon('back', 16) %> Tests</a>
+<div class="page-head">
+  <div><h1><%= t.name %></h1><div class="sub">Class <%= t.batch %> · <%= t.subject %> · <%= niceDate(t.test_date) %> · Max <%= t.max_marks %></div></div>
+</div>
+<% if (stats) { %>
+<div class="grid grid-2 grid-3 mb">
+  <div class="card stat"><div class="k">Average</div><div class="v"><%= Math.round(stats.avg * 10) / 10 %></div><div class="d"><%= Math.round(stats.avg / t.max_marks * 100) %>%</div></div>
+  <div class="card stat"><div class="k">Highest</div><div class="v"><%= stats.high %></div></div>
+  <div class="card stat"><div class="k">Lowest</div><div class="v"><%= stats.low %></div></div>
+</div>
+<% } %>
+<form method="post" action="/tests/<%= t.id %>/marks">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="card">
+    <p class="small muted" style="margin:0 0 6px">Enter marks out of <%= t.max_marks %>. Tick <b>Absent</b> if the student missed the test. Leave empty if not entered yet.</p>
+    <ul class="list">
+    <% students.forEach(s => { %>
+      <li>
+        <span class="grow"><span class="title"><%= s.name %></span><span class="meta"><%= s.roll_no %></span></span>
+        <label class="check small" style="margin:0"><input type="checkbox" name="absent" value="<%= s.id %>" <%= s.absent ? 'checked' : '' %> data-absent-for="score_<%= s.id %>"> Absent</label>
+        <input type="number" name="score_<%= s.id %>" id="score_<%= s.id %>" value="<%= s.absent ? '' : (s.score ?? '') %>" min="0" max="<%= t.max_marks %>" step="0.5" inputmode="decimal" style="width:90px;text-align:right" aria-label="Marks for <%= s.name %>">
+      </li>
+    <% }) %>
+    </ul>
+    <% if (!students.length) { %><div class="empty">No students in this class.</div><% } %>
+  </div>
+  <% if (students.length) { %><div class="sticky-save"><span class="grow small muted" style="flex:1">Out of <%= t.max_marks %></span><button class="btn primary" data-once>Save marks</button></div><% } %>
+</form>
+<% if (user.role === 'admin' || t.created_by === user.id) { %>
+<form method="post" action="/tests/<%= t.id %>/delete" class="mt" data-confirm="Delete this test and all its marks?">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn danger small">Delete test</button>
+</form>
+<% } %>
+<%- include('../partials/foot') %>

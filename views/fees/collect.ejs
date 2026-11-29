@@ -1,0 +1,72 @@
+<%- include('../partials/head') %>
+<div class="page-head"><div><h1>Collect fee</h1><div class="sub"><%= s ? 'Confirm amount and payment mode' : 'Find the student' %></div></div></div>
+
+<% if (!s) { %>
+<div class="card" style="max-width:640px">
+  <div class="search"><%- icon('search') %>
+    <input type="search" id="studentSearch" placeholder="Type name, roll no. or phone" autocomplete="off" autofocus>
+  </div>
+  <ul class="list results" id="searchResults"></ul>
+  <p class="small muted" id="searchHint">Start typing to find a student.</p>
+</div>
+<% } else { %>
+<% const pending = Math.max(0, ledger.pending);
+   const dueMonths = ledger.months.filter(m => m.status !== 'Paid').map(m => m.label).reverse();
+   const prefill = form.amount || (pending > 0 ? pending : s.fee); %>
+<div class="grid-cols">
+  <form class="card" method="post" id="collectForm">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="student_id" value="<%= s.id %>">
+    <% if (error) { %><div class="flash err"><%= error %></div><% } %>
+
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">
+      <span class="avatar"><%= s.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase() %></span>
+      <div class="grow" style="flex:1;min-width:0">
+        <div style="font-weight:700"><%= s.name %></div>
+        <div class="small muted"><%= s.roll_no %> · Class <%= s.class %>-<%= s.division %> · <%= inr(s.fee) %>/month</div>
+      </div>
+      <a class="small" href="/collect">Change</a>
+    </div>
+
+    <div class="card" style="background:<%= pending > 0 ? 'var(--bad-soft)' : 'var(--ok-soft)' %>;border:0;box-shadow:none;margin-bottom:16px">
+      <div class="small muted" style="color:inherit">Pending now</div>
+      <div class="big-due" style="color:<%= pending > 0 ? 'var(--bad)' : 'var(--ok)' %>"><%= inr(pending) %></div>
+      <div class="small"><%= pending > 0 ? 'For: ' + dueMonths.join(', ') : ledger.advance > 0 ? 'Advance credit ' + inr(ledger.advance) : 'All fees paid. Any amount now is an advance.' %></div>
+    </div>
+
+    <div class="field">
+      <label for="amount">Amount (₹)</label>
+      <input type="number" id="amount" name="amount" value="<%= prefill %>" min="1" step="1" inputmode="numeric" required style="font-size:22px;font-weight:700">
+      <div class="chips mt-s">
+        <% if (pending > 0) { %><button type="button" class="chip" data-amount="<%= pending %>">Full pending <%= inr(pending) %></button><% } %>
+        <% [1, 2, 3].forEach(n => { %><button type="button" class="chip" data-amount="<%= s.fee * n %>"><%= n %> month<%= n > 1 ? 's' : '' %> · <%= inr(s.fee * n) %></button><% }) %>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Payment mode</label>
+      <div class="seg">
+        <label><input type="radio" name="mode" value="Cash" <%= form.mode !== 'UPI' ? 'checked' : '' %>><span>Cash</span></label>
+        <label><input type="radio" name="mode" value="UPI" <%= form.mode === 'UPI' ? 'checked' : '' %>><span>UPI</span></label>
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="field"><label>Date</label><input type="date" name="paid_on" value="<%= form.paid_on || today %>" max="<%= today %>" required></div>
+      <div class="field"><label>Note (optional)</label><input type="text" name="note" value="<%= form.note || '' %>" maxlength="200" placeholder="e.g. UPI ref no."></div>
+    </div>
+
+    <button class="btn primary block big" data-once>Save & create receipt</button>
+  </form>
+
+  <div class="card">
+    <div class="card-head"><h2>Fee status</h2><a class="small" href="/students/<%= s.id %>">Profile</a></div>
+    <div class="months">
+      <% ledger.months.slice(0, 12).forEach(m => { %>
+        <div class="month <%= m.status %>"><b><%= m.label %></b><%= m.status === 'Partial' ? inr(m.balance) + ' left' : m.status === 'Due' ? 'Due' : 'Paid' %></div>
+      <% }) %>
+    </div>
+  </div>
+</div>
+<% } %>
+<%- include('../partials/foot') %>

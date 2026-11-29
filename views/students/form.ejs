@@ -1,0 +1,38 @@
+<%- include('../partials/head') %>
+<a class="back" href="<%= isNew ? '/students' : '/students/' + s.id %>"><%- icon('back', 16) %> Back</a>
+<div class="page-head"><h1><%= title %></h1></div>
+<form class="card" method="post" style="max-width:720px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <% if (error) { %><div class="flash err"><%= error %></div><% } %>
+  <div class="row2">
+    <div class="field"><label>Full name *</label><input type="text" name="name" value="<%= s.name || '' %>" required maxlength="80"></div>
+    <div class="field"><label>Roll no. *</label><input type="text" name="roll_no" value="<%= s.roll_no || '' %>" required maxlength="20" autocapitalize="characters">
+      <div class="hint">Also used as the student's login name.</div></div>
+  </div>
+  <div class="row2">
+    <div class="field"><label>Class & division *</label>
+      <select name="batch_id" required>
+        <option value="">Choose…</option>
+        <% batches.forEach(b => { %><option value="<%= b.id %>" <%= Number(s.batch_id) === b.id ? 'selected' : '' %>>Class <%= b.label %> (<%= inr(b.monthly_fee) %>/month)</option><% }) %>
+      </select></div>
+    <div class="field"><label>Joining date *</label><input type="date" name="joined_on" value="<%= s.joined_on || '' %>" required>
+      <div class="hint">Monthly fees start from this month.</div></div>
+  </div>
+  <div class="row2">
+    <div class="field"><label>Parent / guardian name</label><input type="text" name="parent_name" value="<%= s.parent_name || '' %>" maxlength="80"></div>
+    <div class="field"><label>Phone</label><input type="tel" name="phone" value="<%= s.phone || '' %>" maxlength="15" inputmode="tel"></div>
+  </div>
+  <div class="row2">
+    <div class="field"><label>Custom monthly fee (optional)</label><input type="number" name="fee_override" value="<%= s.fee_override ?? '' %>" min="0" step="1" inputmode="numeric">
+      <div class="hint">Leave empty to use the class fee. Use for discounts or scholarships.</div></div>
+    <div class="field"><label>Notes</label><input type="text" name="notes" value="<%= s.notes || '' %>" maxlength="200"></div>
+  </div>
+  <% if (isNew) { %>
+    <div class="field"><label class="check"><input type="checkbox" name="create_login" value="1" checked> Create a login for this student (temporary password shown after saving)</label></div>
+  <% } %>
+  <div class="btns">
+    <button class="btn primary">Save</button>
+    <% if (isNew) { %><button class="btn" name="and_another" value="1">Save & add another</button><% } %>
+  </div>
+</form>
+<%- include('../partials/foot') %>

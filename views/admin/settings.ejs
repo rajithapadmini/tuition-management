@@ -1,0 +1,20 @@
+<%- include('../partials/head') %>
+<div class="page-head"><h1>Settings</h1></div>
+<form method="post" class="card" style="max-width:640px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <h2 class="mb">Center details (printed on receipts)</h2>
+  <div class="field"><label>Center name</label><input type="text" name="center_name" value="<%= settings.center_name %>" maxlength="80" required></div>
+  <div class="field"><label>Address</label><input type="text" name="center_address" value="<%= settings.center_address %>" maxlength="200"></div>
+  <div class="row2">
+    <div class="field"><label>Phone</label><input type="tel" name="center_phone" value="<%= settings.center_phone %>" maxlength="30"></div>
+    <div class="field"><label>Receipt prefix</label><input type="text" name="receipt_prefix" value="<%= settings.receipt_prefix %>" maxlength="8">
+      <div class="hint">Receipts look like <%= settings.receipt_prefix %>-<%= today.slice(0,4) %>-0001</div></div>
+  </div>
+  <button class="btn primary">Save settings</button>
+</form>
+<div class="card" style="max-width:640px">
+  <h2 class="mb">Backup</h2>
+  <p class="small muted" style="margin-top:0">Download a full copy of the database (students, fees, attendance, marks). Keep it somewhere safe. The server also makes a nightly backup if you set it up as described in the README.</p>
+  <a class="btn" href="/settings/backup"><%- icon('download') %> Download backup</a>
+</div>
+<%- include('../partials/foot') %>

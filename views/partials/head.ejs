@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title><%= title ? title + ' · ' : '' %><%= settings.center_name %></title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/img/icon-192.png">
+<link rel="stylesheet" href="/static/css/app.css?v=4">
+</head>
+<body>
+<% const initials = (settings.center_name || 'T').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase(); %>
+<header class="topbar">
+  <a class="brand" href="/"><span class="logo"><%= initials %></span><span><%= settings.center_name %></span></a>
+  <div class="spacer"></div>
+  <% if (user) { %>
+  <div class="who"><span class="nowrap"><%= user.name %></span>
+    <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="iconbtn" title="Sign out" aria-label="Sign out"><%- icon('logout') %></button></form>
+  </div>
+  <% } %>
+</header>
+<% if (user) { %>
+<%
+  const on = p => (path === p || path.startsWith(p + '/')) ? 'on' : '';
+  let items = [];
+  if (user.role === 'admin') items = [
+    ['/dashboard', 'home', 'Home', 'Dashboard'], ['/students', 'users', 'Students', 'Students'],
+    ['/attendance', 'check', 'Attendance', 'Attendance'], ['/reports', 'chart', 'Reports', 'Reports']];
+  else if (user.role === 'teacher') items = [['/attendance', 'check', 'Attendance', 'Attendance'], ['/tests', 'book', 'Tests', 'Tests & marks']];
+  else items = [['/me', 'home', 'My progress', 'My progress']];
+%>
+<nav class="nav">
+  <% items.forEach(([href, ic, s, l]) => { %>
+    <a href="<%= href %>" class="<%= on(href) %>"><%- icon(ic, 22) %><span class="label-short"><%= s %></span><span class="label-long"><%= l %></span></a>
+  <% }) %>
+  <% if (user.role === 'admin') { %>
+    <a href="/collect" class="nav-extra <%= on('/collect') %>"><%- icon('rupee', 22) %><span class="label-long">Collect fee</span></a>
+    <a href="/tests" class="nav-extra <%= on('/tests') %>"><%- icon('book', 22) %><span class="label-long">Tests & marks</span></a>
+    <div class="sep nav-extra"></div>
+    <a href="/batches" class="nav-extra <%= on('/batches') %>"><%- icon('layers', 22) %><span class="label-long">Classes & fees</span></a>
+    <a href="/users" class="nav-extra <%= on('/users') %>"><%- icon('user', 22) %><span class="label-long">Users</span></a>
+    <a href="/settings" class="nav-extra <%= on('/settings') %>"><%- icon('settings', 22) %><span class="label-long">Settings</span></a>
+  <% } else { %>
+    <div class="sep nav-extra"></div>
+    <a href="/account/password" class="nav-extra <%= on('/account') %>"><%- icon('key', 22) %><span class="label-long">Change password</span></a>
+  <% } %>
+  <a href="/more" class="nav-more <%= on('/more') %>"><%- icon('more', 22) %><span class="label-short">More</span></a>
+</nav>
+<% } %>
+<main class="main"><div class="wrap">
+<% if (flash) { %><div class="flash <%= flash.type %>"><%= flash.text %></div><% } %>

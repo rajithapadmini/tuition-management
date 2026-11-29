@@ -1,0 +1,32 @@
+<%- include('../partials/head') %>
+<a class="back" href="/attendance?date=<%= date %>"><%- icon('back', 16) %> All classes</a>
+<div class="page-head">
+  <div><h1>Class <%= batch.label %></h1><div class="sub"><%= niceDate(date) %> · <%= students.length %> students · <%= marked ? 'Already marked, you can update it' : 'Not marked yet' %></div></div>
+  <form method="get" style="display:flex;gap:8px"><input type="hidden" name="batch" value="<%= batch.id %>">
+    <input type="date" name="date" value="<%= date %>" max="<%= today %>" data-autosubmit style="min-width:160px"></form>
+</div>
+<form method="post" action="/attendance" id="attForm">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="batch_id" value="<%= batch.id %>"><input type="hidden" name="date" value="<%= date %>">
+  <div class="card">
+    <p class="small muted" style="margin:0 0 6px">Everyone is <b>Present</b> by default. Tap a student to mark them <b>Absent</b>.</p>
+    <% if (!students.length) { %><div class="empty">No students in this class yet.</div><% } %>
+    <ul class="list att-list">
+    <% students.forEach(s => { %>
+      <li>
+        <label class="att-row">
+          <span class="att-name"><%= s.name %><small class="muted"><%= s.roll_no %></small></span>
+          <span class="toggle"><input type="checkbox" name="absent" value="<%= s.id %>" <%= s.status === 'A' ? 'checked' : '' %> <%= canEdit ? '' : 'disabled' %>><span></span></span>
+        </label>
+      </li>
+    <% }) %>
+    </ul>
+  </div>
+  <% if (canEdit && students.length) { %>
+  <div class="sticky-save">
+    <div class="grow small" style="flex:1"><b id="presentCount"><%= students.filter(s => s.status !== 'A').length %></b> present · <b id="absentCount"><%= students.filter(s => s.status === 'A').length %></b> absent</div>
+    <button class="btn primary" data-once>Save attendance</button>
+  </div>
+  <% } else if (!canEdit) { %><p class="small muted">This date can no longer be changed by you.</p><% } %>
+</form>
+<%- include('../partials/foot') %>

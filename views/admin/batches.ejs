@@ -1,0 +1,16 @@
+<%- include('../partials/head') %>
+<div class="page-head"><div><h1>Classes & fees</h1><div class="sub">Monthly fee per class. Changes apply from the next monthly bill; past months are not changed.</div></div></div>
+<form method="post" class="card" style="max-width:720px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Class</th><th class="num">Students</th><th class="num">Monthly fee (₹)</th></tr></thead>
+    <tbody>
+    <% batches.forEach(b => { %>
+      <tr><td><a href="/students?batch=<%= b.id %>"><b><%= b.label %></b></a></td><td class="num"><%= b.count %></td>
+        <td class="num"><input type="number" name="fee_<%= b.id %>" value="<%= b.monthly_fee %>" min="0" step="1" inputmode="numeric" style="max-width:140px;text-align:right"></td></tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+  <div class="btns mt"><button class="btn primary">Save fees</button></div>
+</form>
+<%- include('../partials/foot') %>

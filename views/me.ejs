@@ -1,0 +1,67 @@
+<%- include('partials/head') %>
+<div class="page-head">
+  <div><h1>Hi, <%= s.name.split(' ')[0] %></h1><div class="sub">Roll no. <%= s.roll_no %> · Class <%= s.class %>-<%= s.division %></div></div>
+</div>
+<div class="grid grid-2 grid-3">
+  <div class="card stat <%= ledger.pending > 0 ? '' : 'accent' %>">
+    <div class="k">Fees pending</div>
+    <div class="v" style="<%= ledger.pending > 0 ? 'color:var(--bad)' : '' %>"><%= inr(Math.max(0, ledger.pending)) %></div>
+    <div class="d"><%= ledger.pending > 0 ? ledger.months.filter(m => m.status !== 'Paid').map(m => m.label).reverse().join(', ') : ledger.advance > 0 ? 'Advance paid ' + inr(ledger.advance) : 'All fees paid. Thank you!' %></div>
+  </div>
+  <div class="card stat"><div class="k">Attendance</div><div class="v"><%= att.pct == null ? '–' : att.pct + '%' %></div>
+    <div class="d">Last 30 days: <%= att30.pct == null ? '–' : att30.pct + '%' %> (<%= att30.present %>/<%= att30.total %>)</div></div>
+  <% const scored = marks.filter(m => m.pct != null); const avg = scored.length ? Math.round(scored.reduce((a, m) => a + m.pct, 0) / scored.length) : null; %>
+  <div class="card stat"><div class="k">Test average</div><div class="v"><%= avg == null ? '–' : avg + '%' %></div><div class="d"><%= scored.length %> tests</div></div>
+</div>
+
+<div class="tabs mt" role="tablist">
+  <a href="#marks" class="on" data-tab="marks">Marks</a><a href="#attendance" data-tab="attendance">Attendance</a><a href="#fees" data-tab="fees">Fees & receipts</a>
+</div>
+
+<section data-panel="marks">
+  <% if (scored.length >= 2) { %>
+  <div class="card"><h2 class="mb">Progress</h2><div class="chart-box"><canvas id="marksChart"></canvas></div>
+    <script type="application/json" id="marksData"><%- JSON.stringify(scored.slice(0, 12).reverse().map(m => ({ label: m.name.slice(0, 14), subject: m.subject, pct: m.pct, avg: m.classAvgPct }))) %></script>
+  </div>
+  <% } %>
+  <div class="card">
+    <% if (!marks.length) { %><div class="empty">No test marks yet.</div><% } %>
+    <ul class="list">
+    <% marks.forEach(m => { %>
+      <li><span class="grow"><span class="title"><%= m.name %></span><span class="meta"><%= m.subject %> · <%= niceDate(m.test_date) %><%= m.classAvgPct != null ? ' · Class avg ' + m.classAvgPct + '%' : '' %></span></span>
+        <% if (m.absent) { %><span class="badge warn">Absent</span><% } else if (m.score == null) { %><span class="muted">–</span><% } else { %>
+        <span class="amt"><%= m.score %>/<%= m.max_marks %></span> <span class="badge <%= m.pct >= 75 ? 'ok' : m.pct >= 40 ? 'warn' : 'bad' %>"><%= m.pct %>%</span><% } %></li>
+    <% }) %>
+    </ul>
+  </div>
+</section>
+
+<section data-panel="attendance" class="hide">
+  <div class="card">
+    <div class="card-head"><h2>Last <%= recentAtt.length %> classes</h2><span class="small muted"><%= att.present %>/<%= att.total %> overall</span></div>
+    <% if (!recentAtt.length) { %><div class="empty">No attendance marked yet.</div><% } %>
+    <ul class="list">
+    <% recentAtt.forEach(a => { %><li><span class="grow"><%= niceDate(a.date) %></span><span class="badge <%= a.status === 'P' ? 'ok' : 'bad' %>"><%= a.status === 'P' ? 'Present' : 'Absent' %></span></li><% }) %>
+    </ul>
+  </div>
+</section>
+
+<section data-panel="fees" class="hide">
+  <div class="card">
+    <h2 class="mb">Receipts</h2>
+    <% if (!payments.length) { %><div class="empty">No payments yet.</div><% } %>
+    <ul class="list">
+    <% payments.forEach(p => { %>
+      <li><a class="row" href="/receipts/<%= p.id %>"><span class="grow"><span class="title"><%= p.receipt_no %></span><span class="meta"><%= niceDate(p.paid_on) %> · <%= p.months_covered %></span></span>
+        <span class="amt ok"><%= inr(p.amount) %></span></a>
+        <a class="iconbtn" href="/receipts/<%= p.id %>/pdf" aria-label="Download PDF"><%- icon('download') %></a></li>
+    <% }) %>
+    </ul>
+  </div>
+  <div class="card">
+    <h2 class="mb">Month-wise fees</h2>
+    <div class="months"><% ledger.months.forEach(m => { %><div class="month <%= m.status %>"><b><%= m.label %></b><%= m.status === 'Partial' ? inr(m.balance) + ' left' : m.status === 'Due' ? inr(m.amount) + ' due' : 'Paid' %></div><% }) %></div>
+  </div>
+</section>
+<script src="/static/chart.js" defer></script>
+<%- include('partials/foot') %>

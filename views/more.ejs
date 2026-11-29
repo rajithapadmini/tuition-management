@@ -1,0 +1,13 @@
+<%- include('partials/head') %>
+<div class="page-head"><h1>More</h1></div>
+<div class="card"><ul class="list">
+<% const links = user.role === 'admin'
+  ? [['/collect','rupee','Collect fee'],['/tests','book','Tests & marks'],['/batches','layers','Classes & fees'],['/users','user','Users & teachers'],['/settings','settings','Settings & backup'],['/account/password','key','Change my password']]
+  : [['/account/password','key','Change my password']]; %>
+<% links.forEach(([h, ic, l]) => { %>
+  <li><a class="row" href="<%= h %>"><span class="avatar"><%- icon(ic, 18) %></span><span class="grow title"><%= l %></span></a></li>
+<% }) %>
+  <li><form method="post" action="/logout" style="width:100%"><input type="hidden" name="_csrf" value="<%= csrf %>">
+    <button class="btn block danger"><%- icon('logout') %> Sign out</button></form></li>
+</ul></div>
+<%- include('partials/foot') %>

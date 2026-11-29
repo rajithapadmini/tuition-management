@@ -1,0 +1,61 @@
+<%- include('partials/head') %>
+<div class="page-head">
+  <div><h1>Reports</h1><div class="sub"><%= rep.subtitle %></div></div>
+  <div class="btns">
+    <a class="btn small" href="/reports/export?<%= qs %>&format=csv"><%- icon('download', 16) %> CSV</a>
+    <a class="btn small" href="/reports/export?<%= qs %>&format=xlsx"><%- icon('download', 16) %> Excel</a>
+    <a class="btn small" href="/reports/export?<%= qs %>&format=pdf"><%- icon('download', 16) %> PDF</a>
+  </div>
+</div>
+
+<div class="tabs">
+  <% types.forEach(t => { %><a href="/reports?type=<%= t.key %>&preset=<%= rep.preset %>&from=<%= rep.from %>&to=<%= rep.to %>&batch=<%= rep.batchId || '' %>" class="<%= rep.type.key === t.key ? 'on' : '' %>"><%= t.label %></a><% }) %>
+</div>
+
+<form method="get" class="card" id="reportFilter">
+  <input type="hidden" name="type" value="<%= rep.type.key %>">
+  <input type="hidden" name="preset" value="<%= rep.preset %>" id="presetInput">
+  <div class="chips">
+    <% presets.forEach(([k, l]) => { %><button type="button" class="chip <%= rep.preset === k ? 'on' : '' %>" data-preset="<%= k %>"><%= l %></button><% }) %>
+  </div>
+  <% if (rep.type.rangeNote) { %><p class="small muted mt-s" style="margin-bottom:0"><%= rep.type.rangeNote %>.</p><% } %>
+  <div class="filters mt">
+    <div class="field <%= rep.preset === 'custom' ? '' : 'hide' %>" data-custom><label>From</label><input type="date" name="from" value="<%= rep.from %>" max="<%= today %>"></div>
+    <div class="field <%= rep.preset === 'custom' ? '' : 'hide' %>" data-custom><label>To</label><input type="date" name="to" value="<%= rep.to %>" max="<%= today %>"></div>
+    <% if (rep.type.filters.includes('batch')) { %>
+    <div class="field"><label>Class</label><select name="batch" data-autosubmit>
+      <option value="">All classes</option>
+      <% batches.forEach(b => { %><option value="<%= b.id %>" <%= rep.batchId === b.id ? 'selected' : '' %>><%= b.label %></option><% }) %>
+    </select></div>
+    <% } %>
+    <% if (rep.type.filters.includes('mode')) { %>
+    <div class="field"><label>Mode</label><select name="mode" data-autosubmit>
+      <option value="">Cash & UPI</option><option <%= rep.mode === 'Cash' ? 'selected' : '' %>>Cash</option><option <%= rep.mode === 'UPI' ? 'selected' : '' %>>UPI</option>
+    </select></div>
+    <% } %>
+    <div class="field <%= rep.preset === 'custom' ? '' : 'hide' %>" data-custom><button class="btn primary block">Apply</button></div>
+  </div>
+</form>
+
+<div class="grid grid-2 grid-4 mt">
+  <% rep.summary.forEach((s, i) => { %>
+    <div class="card stat <%= i === 0 ? 'accent' : '' %>"><div class="k"><%= s.label %></div><div class="v" style="font-size:20px"><%= s.value %></div></div>
+  <% }) %>
+</div>
+
+<div class="card mt">
+  <% if (!rep.rows.length) { %><div class="empty">No records for this filter.</div><% } else { %>
+  <div class="table-wrap"><table class="report">
+    <thead><tr><% rep.columns.forEach(c => { %><th class="<%= ['money','number','pct'].includes(c.type) ? 'num' : '' %>"><%= c.label %></th><% }) %></tr></thead>
+    <tbody>
+    <% rep.rows.slice(0, 1000).forEach(r => { %>
+      <tr><% rep.columns.forEach(c => { const v = r[c.key]; const txt = v == null || v === '' ? '–' : c.type === 'money' ? inr(v) : c.type === 'date' ? niceDate(v) : c.type === 'pct' ? v + '%' : v; const href = c.link && c.link(r); %>
+        <td class="<%= ['money','number','pct'].includes(c.type) ? 'num' : '' %> <%= c.type === 'date' ? 'nowrap' : '' %>"><% if (href) { %><a href="<%= href %>"><%= txt %></a><% } else { %><%= txt %><% } %></td>
+      <% }) %></tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+  <% if (rep.rows.length > 1000) { %><p class="small muted">Showing the first 1000 rows. Export to see all <%= rep.rows.length %>.</p><% } %>
+  <% } %>
+</div>
+<%- include('partials/foot') %>

@@ -1,0 +1,7 @@
+</div></main>
+<% if (user && user.role === 'admin' && !['/collect', '/receipts', '/attendance', '/tests'].some(p => path.startsWith(p))) { %>
+<a class="fab" href="/collect"><%- icon('rupee', 20) %> Collect fee</a>
+<% } %>
+<script src="/static/js/app.js?v=1" defer></script>
+</body>
+</html>
